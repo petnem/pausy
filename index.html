@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pauzy u PC</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--tx:#1d2330;--mut:#667085;--line:#e4e7ec;--acc:#0f766e;--acc2:#ccfbf1;--warn:#b45309;--warnbg:#fef3c7;--on:#fff}
+@media (prefers-color-scheme:dark){:root{--bg:#111418;--card:#1a1f26;--tx:#e6e9ee;--mut:#98a2b3;--line:#2a313b;--acc:#2dd4bf;--acc2:#134e4a;--warn:#fbbf24;--warnbg:#3a2a0a;--on:#06201d}}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.45 "Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--tx)}
+main{max-width:860px;margin:0 auto;padding:20px 16px 40px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;flex-wrap:wrap}
+h1{font-size:22px;margin:0}
+h2{font-size:16px;margin:0 0 12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
+.pill{display:inline-block;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:600;background:var(--line);color:var(--mut)}
+.pill.active{background:var(--acc2);color:var(--acc)}
+.pill.break,.pill.due{background:var(--warnbg);color:var(--warn)}
+.big{font-size:44px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.5px;line-height:1.1}
+.mut{color:var(--mut)}
+.bar{height:10px;background:var(--line);border-radius:6px;overflow:hidden;margin:10px 0 6px}
+.bar>div{height:100%;width:0;background:var(--acc);transition:width .5s}
+.bar.over>div{background:var(--warn)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.sp{justify-content:space-between}
+button{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--tx);border-radius:8px;padding:7px 14px;cursor:pointer}
+button.pri{background:var(--acc);border-color:var(--acc);color:var(--on)}
+button:disabled{opacity:.45;cursor:default}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;border-radius:0;border-right:1px solid var(--line)}
+.seg button:last-child{border-right:0}
+.seg button.on{background:var(--acc);color:var(--on)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px 20px;margin-top:14px}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mut)}
+input[type=number]{font:inherit;width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--tx)}
+.sw{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:5px 0;cursor:pointer}
+.sw input{appearance:none;-webkit-appearance:none;width:40px;height:22px;border-radius:999px;background:var(--line);position:relative;cursor:pointer;flex:none;margin:0;transition:background .2s}
+.sw input::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:left .2s}
+.sw input:checked{background:var(--acc)}
+.sw input:checked::after{left:21px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:12px 0 16px}
+.tile{border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.tile b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
+.tile span{font-size:12px;color:var(--mut)}
+.chart{display:flex;align-items:flex-end;gap:3px;height:160px;border-bottom:1px solid var(--line)}
+.chart .c{flex:1;display:flex;flex-direction:column;justify-content:flex-end;height:100%;min-width:0}
+.chart .c div{background:var(--acc);border-radius:3px 3px 0 0;min-height:1px;opacity:.85}
+.chart .c.now div{opacity:1;background:var(--warn)}
+.lbl{display:flex;gap:3px;font-size:11px;color:var(--mut);margin-top:4px}
+.lbl span{flex:1;text-align:center;min-width:0;overflow:visible;white-space:nowrap}
+.note{font-size:13px;color:var(--mut);margin:8px 0 0}
+.ok{color:var(--acc);font-weight:600}.bad{color:var(--warn);font-weight:600}
+#ov{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;padding:16px;z-index:9}
+#ov.show{display:flex}
+#ov .card{max-width:420px;width:100%;text-align:center}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="row"><h1>Pauzy u&nbsp;PC</h1><span id="status" class="pill">…</span></div>
+  <label class="sw" style="gap:10px"><span>Sledování</span><input type="checkbox" id="s_on"></label>
+</header>
+
+<section class="card">
+  <div class="row sp">
+    <div>
+      <div class="mut">Bez přestávky</div>
+      <div class="big" id="cont">0:00</div>
+    </div>
+    <div style="text-align:right">
+      <div class="mut">Dnes u&nbsp;PC</div>
+      <div style="font-size:22px;font-weight:600" id="todayA">0 min</div>
+      <div class="mut" id="todayB"></div>
+    </div>
+  </div>
+  <div class="bar" id="bar"><div></div></div>
+  <div class="row sp">
+    <span class="mut" id="nextTxt"></span>
+    <div class="row">
+      <button id="snoozeBtn" disabled>Odložit</button>
+      <button class="pri" id="breakBtn">Dávám si pauzu</button>
+    </div>
+  </div>
+</section>
+
+<section class="card">
+  <h2>Nastavení pauz</h2>
+  <div class="seg" id="presets"></div>
+  <div class="grid">
+    <label class="f">Práce bez pauzy (min)<input type="number" id="i_work" min="5" max="240"></label>
+    <label class="f">Délka pauzy (min)<input type="number" id="i_brk" min="1" max="60"></label>
+    <label class="f">Odložení upozornění (min)<input type="number" id="i_snooze" min="1" max="60"></label>
+    <label class="f">Nepřítomnost po nečinnosti (min)<input type="number" id="i_idleMin" min="1" max="30"></label>
+  </div>
+  <div class="grid">
+    <div>
+      <label class="sw"><span>Detekce nepřítomnosti</span><input type="checkbox" id="s_idle"></label>
+      <label class="sw"><span>Systémová oznámení</span><input type="checkbox" id="s_notify"></label>
+    </div>
+    <div>
+      <label class="sw"><span>Zvuk</span><input type="checkbox" id="s_sound"></label>
+      <label class="sw"><span>Oči 20-20-20 (každých 20&nbsp;min)</span><input type="checkbox" id="s_eyes"></label>
+    </div>
+  </div>
+  <div class="row" style="margin-top:10px">
+    <button id="permIdle">Povolit detekci nepřítomnosti</button>
+    <button id="permNotif">Povolit oznámení</button>
+  </div>
+  <p class="note" id="permTxt"></p>
+</section>
+
+<section class="card">
+  <div class="row sp">
+    <div class="seg" id="views">
+      <button data-v="den">Den</button><button data-v="tyden">Týden</button><button data-v="mesic">Měsíc</button>
+    </div>
+    <div class="row">
+      <button id="prev" aria-label="Předchozí">‹</button>
+      <span id="stTitle" style="min-width:170px;text-align:center;font-weight:600"></span>
+      <button id="next" aria-label="Další">›</button>
+    </div>
+  </div>
+  <div class="tiles" id="tiles"></div>
+  <div class="chart" id="chart"></div>
+  <div class="lbl" id="lbl"></div>
+  <div class="row" style="margin-top:14px">
+    <button id="csv">Export CSV</button>
+    <button id="wipe">Smazat statistiky</button>
+  </div>
+  <p class="note">Data se ukládají jen v&nbsp;tomto prohlížeči (localStorage), nikam se neodesílají.</p>
+</section>
+</main>
+
+<div id="ov"><div class="card">
+  <h2 id="ovT"></h2>
+  <p id="ovB" class="mut"></p>
+  <div class="big" id="ovC" style="margin:6px 0 14px"></div>
+  <div class="row" style="justify-content:center">
+    <button class="pri" id="ovStart"></button>
+    <button id="ovSnooze"></button>
+    <button id="ovEnd">Ukončit pauzu</button>
+  </div>
+</div></div>
+
+<script>
+'use strict';
+const KEY='pauzyPC.v1', BASE='Pauzy u PC', NB=' ';
+const DEF={on:true,preset:'50/10',work:50,brk:10,snooze:5,idleMin:3,eyes:false,sound:true,notify:true,idle:true};
+const PRESETS=[['25/5',25,5],['50/10',50,10],['90/15',90,15],['vlastní']];
+const $=id=>document.getElementById(id);
+
+let S;
+try{S=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){S={}}
+S.set=Object.assign({},DEF,S.set||{});
+S.days=S.days||{};
+S.rt=S.rt||{};
+const set=S.set;
+
+// odstranění dat starších než 400 dní
+(()=>{const lim=new Date();lim.setDate(lim.getDate()-400);const lk=dkey(lim);
+  Object.keys(S.days).forEach(k=>{if(k<lk)delete S.days[k];});})();
+
+const R={mode:set.on?'active':'off',cont:0,nextAt:set.work*60,eye:0,awayStart:0,awayCounted:false,
+  breakEnd:0,breakStart:0,due:false,lastTick:Date.now(),present:true,idleState:'—'};
+if(S.rt.lastSeen && Date.now()-S.rt.lastSeen < set.brk*60000){
+  R.cont=S.rt.cont||0; R.nextAt=Math.max(S.rt.nextAt||0,set.work*60);
+}
+
+/* ---------- pomocné ---------- */
+function pad(n){return String(n).padStart(2,'0')}
+function dkey(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
+function day(k){const o=S.days[k]||(S.days[k]={a:0,h:Array(24).fill(0),b:0,r:0,m:0});if(!o.h)o.h=Array(24).fill(0);return o}
+function today(){return day(dkey(new Date()))}
+function save(){S.rt={cont:R.cont,nextAt:R.nextAt,lastSeen:Date.now()};try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function addActive(sec){const d=new Date(),o=day(dkey(d)),h=d.getHours();o.a=Math.max(0,o.a+sec);o.h[h]=Math.max(0,o.h[h]+sec)}
+function recordBreak(){today().b++}
+function resetStretch(){R.cont=0;R.eye=0;R.nextAt=set.work*60;R.due=false}
+function dur(s){s=Math.round(s);if(s<60)return s+NB+'s';const m=Math.round(s/60);if(m<60)return m+NB+'min';
+  const h=Math.floor(m/60),r=m%60;return h+NB+'h'+(r?' '+r+NB+'min':'')}
+function clock(s){s=Math.max(0,Math.floor(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return (h?h+':'+pad(m):m)+':'+pad(x)}
+function fmtD(d,y){return d.getDate()+'.'+NB+(d.getMonth()+1)+'.'+(y?NB+d.getFullYear():'')}
+
+/* ---------- zvuk, oznámení ---------- */
+let actx=null,flashT=null;
+function unlockAudio(){try{if(!actx)actx=new (window.AudioContext||window.webkitAudioContext)();if(actx.state==='suspended')actx.resume()}catch(e){}}
+document.addEventListener('click',unlockAudio);
+function beep(n){if(!actx)return;const t0=actx.currentTime;for(let i=0;i<n;i++){const o=actx.createOscillator(),g=actx.createGain();
+  o.frequency.value=880;o.connect(g);g.connect(actx.destination);const t=t0+i*.35;
+  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.2,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+.25);o.start(t);o.stop(t+.3)}}
+function flash(t){clearInterval(flashT);let i=0;flashT=setInterval(()=>{if(!document.hidden){clearInterval(flashT);flashT=null;document.title=BASE;return}
+  document.title=(i++%2)?BASE:'⏰ '+t},1000)}
+function alertUser(title,body,overlay,quiet){
+  if(set.sound)beep(quiet?1:3);
+  if(set.notify&&'Notification' in window&&Notification.permission==='granted'){
+    try{const n=new Notification(title,{body,tag:quiet?'oci':'pauza',requireInteraction:!quiet});
+      n.onclick=()=>{window.focus();n.close()}}catch(e){}
+  }
+  if(overlay)$('ov').classList.add('show');
+  if(document.hidden)flash(title);
+}
+
+/* ---------- detekce nečinnosti (Idle Detection API) ---------- */
+let det=null,abortC=null;
+function stopIdle(){if(abortC)abortC.abort();abortC=null;det=null;R.present=true}
+async function startIdle(ask){
+  stopIdle();
+  if(!set.idle){R.idleState='vypnuto';renderPerm();return}
+  if(!('IdleDetector' in window)){R.idleState='prohlížeč ji nepodporuje';renderPerm();return}
+  try{
+    let st;
+    if(ask)st=await IdleDetector.requestPermission();
+    else{try{st=(await navigator.permissions.query({name:'idle-detection'})).state}catch(e){st='prompt'}}
+    if(st!=='granted'){R.idleState=st==='denied'?'zakázáno':'čeká na povolení';renderPerm();return}
+    abortC=new AbortController();det=new IdleDetector();det.addEventListener('change',onIdle);
+    await det.start({threshold:Math.max(60,set.idleMin*60)*1000,signal:abortC.signal});
+    R.idleState='aktivní';onIdle();
+  }catch(e){R.idleState='chyba ('+e.message+')';det=null}
+  renderPerm();
+}
+function onIdle(){
+  if(!det)return;
+  const u=det.userState,sc=det.screenState,p=(u==='active'&&sc==='unlocked');
+  if(p===R.present)return;
+  R.present=p;
+  if(!p){
+    const thr=(u==='idle')?Math.max(60,set.idleMin*60):0; // čas nečinnosti před ohlášením se nemá počítat
+    R.awayStart=Date.now()-thr*1000;R.awayCounted=false;
+    if(thr&&set.on){addActive(-thr);if(R.mode!=='break')R.cont=Math.max(0,R.cont-thr)}
+  }
+  tick();
+}
+
+/* ---------- hlavní smyčka ---------- */
+function tick(){
+  const now=Date.now();let dt=(now-R.lastTick)/1000;R.lastTick=now;
+  if(!set.on){R.mode='off';render();return}
+  if(R.mode==='off')R.mode='active';
+  if(dt>300){ // uspaný počítač nebo zamrzlá záložka
+    if(dt>=set.brk*60&&R.mode!=='break'){recordBreak();resetStretch();$('ov').classList.remove('show')}
+    dt=0;
+  }
+  const o=today();
+  if(R.mode==='break'){
+    if(R.present)addActive(dt);
+    if(now>=R.breakEnd){
+      recordBreak();resetStretch();
+      if(R.present){R.mode='active';R.awayStart=0}else{R.mode='away';R.awayStart=now;R.awayCounted=true}
+      $('ov').classList.remove('show');
+      alertUser('Pauza skončila','Můžeš pokračovat v'+NB+'práci.',false,true);
+    }
+  }else if(R.present){
+    if(R.mode==='away'){R.mode='active';R.awayStart=0}
+    addActive(dt);R.cont+=dt;if(R.cont>o.m)o.m=R.cont;
+    if(R.cont>=R.nextAt){
+      R.due=true;R.nextAt=R.cont+set.snooze*60;o.r++;
+      alertUser('Čas na pauzu','Pracuješ '+dur(R.cont)+' bez přestávky. Dej si '+set.brk+NB+'min.',true,false);
+    }
+    if(set.eyes){R.eye+=dt;if(R.eye>=1200){R.eye=0;if(!R.due)alertUser('Oči: 20-20-20','Podívej se 20'+NB+'sekund na něco vzdáleného aspoň 6'+NB+'m.',false,true)}}
+  }else{
+    if(R.mode!=='away'){R.mode='away';if(!R.awayStart){R.awayStart=now;R.awayCounted=false}}
+    if(!R.awayCounted&&now-R.awayStart>=set.brk*60000){R.awayCounted=true;recordBreak();resetStretch();$('ov').classList.remove('show')}
+  }
+  render();
+}
+
+/* ---------- akce ---------- */
+function startBreak(){if(!set.on)return;R.mode='break';R.breakStart=Date.now();R.breakEnd=R.breakStart+set.brk*60000;R.due=false;$('ov').classList.add('show');render()}
+function endBreak(){
+  if(R.mode!=='break')return;
+  if(Date.now()-R.breakStart>=set.brk*30000){recordBreak();resetStretch()} // aspoň polovina pauzy se počítá
+  R.mode='active';$('ov').classList.remove('show');render();
+}
+function snooze(){R.nextAt=R.cont+set.snooze*60;R.due=false;$('ov').classList.remove('show');render()}
+
+/* ---------- vykreslení ---------- */
+function render(){
+  const st=$('status');
+  const map={off:['Vypnuto',''],active:R.due?['Čas na pauzu','due']:['U'+NB+'počítače','active'],away:['Pryč',''],break:['Pauza','break']};
+  const [t,c]=map[R.mode];st.textContent=t;st.className='pill '+c;
+  $('cont').textContent=clock(R.cont);
+  const lim=set.work*60,b=$('bar');b.firstElementChild.style.width=Math.min(100,R.cont/lim*100)+'%';b.classList.toggle('over',R.cont>=lim);
+  const o=today();$('todayA').textContent=dur(o.a);$('todayB').textContent='pauzy: '+o.b;
+  let nt;
+  if(R.mode==='off')nt='Sledování je vypnuté.';
+  else if(R.mode==='break')nt='Pauza běží, zbývá '+clock((R.breakEnd-Date.now())/1000)+'.';
+  else if(R.mode==='away')nt='Jsi pryč '+dur((Date.now()-R.awayStart)/1000)+(R.awayCounted?' – pauza započtena.':' (pauza se započte po '+set.brk+NB+'min).');
+  else if(R.due)nt='Limit '+set.work+NB+'min překročen.';
+  else nt='Pauza za '+clock(R.nextAt-R.cont)+'.';
+  $('nextTxt').textContent=nt;
+  $('snoozeBtn').disabled=!R.due;$('snoozeBtn').textContent='Odložit o '+set.snooze+NB+'min';
+  $('breakBtn').disabled=!set.on||R.mode==='break';
+  // overlay
+  const br=R.mode==='break';
+  $('ovT').textContent=br?'Pauza':'Čas na pauzu';
+  $('ovB').textContent=br?'Vstaň, protáhni se, podívej se do dálky.':'Pracuješ '+dur(R.cont)+' bez přestávky.';
+  $('ovC').textContent=br?clock((R.breakEnd-Date.now())/1000):'';
+  $('ovC').style.display=br?'':'none';
+  $('ovStart').style.display=br?'none':'';$('ovStart').textContent='Začít pauzu ('+set.brk+NB+'min)';
+  $('ovSnooze').style.display=br?'none':'';$('ovSnooze').textContent='Odložit o '+set.snooze+NB+'min';
+  $('ovEnd').style.display=br?'':'none';
+}
+function renderPerm(){
+  const n=!('Notification' in window)?'nepodporována':Notification.permission==='granted'?'povolena':Notification.permission==='denied'?'zakázána':'nepovolena';
+  const idleOk=R.idleState==='aktivní';
+  $('permTxt').innerHTML='Detekce nepřítomnosti: <span class="'+(idleOk?'ok':'bad')+'">'+R.idleState+'</span> · Oznámení: <span class="'+(n==='povolena'?'ok':'bad')+'">'+n+'</span>'+
+    (idleOk?'':'<br>Bez detekce se počítá čas, kdy je stránka otevřená (uspání PC se pozná, zamčení obrazovky ne).');
+  $('permIdle').style.display=(set.idle&&!idleOk&&'IdleDetector' in window)?'':'none';
+  $('permNotif').style.display=('Notification' in window&&Notification.permission==='default')?'':'none';
+}
+function renderSettings(){
+  $('presets').innerHTML='';
+  PRESETS.forEach(p=>{const b=document.createElement('button');b.textContent=p[0];b.className=set.preset===p[0]?'on':'';
+    b.onclick=()=>{set.preset=p[0];if(p[1]){set.work=p[1];set.brk=p[2]}afterSet();};$('presets').appendChild(b)});
+  ['work','brk','snooze','idleMin'].forEach(k=>$('i_'+k).value=set[k]);
+  ['on','idle','notify','sound','eyes'].forEach(k=>$('s_'+k).checked=set[k]);
+}
+function afterSet(){if(!R.due)R.nextAt=set.work*60;renderSettings();render();save()}
+
+/* ---------- statistiky ---------- */
+let view='den',off=0;
+function weekStart(d){const x=new Date(d);x.setHours(0,0,0,0);x.setDate(x.getDate()-(x.getDay()+6)%7);return x}
+function renderStats(){
+  const now=new Date(),tk=dkey(now);let keys=[],labels=[],vals=[],tips=[],nowIdx=-1,title;
+  if(view==='den'){
+    const d=new Date(now);d.setDate(d.getDate()+off);const k=dkey(d),o=S.days[k];keys=[k];
+    title=d.toLocaleDateString('cs-CZ',{weekday:'short',day:'numeric',month:'numeric',year:'numeric'});
+    for(let h=0;h<24;h++){vals.push(o?o.h[h]:0);labels.push(h%3===0?String(h):'');tips.push(h+':00–'+(h+1)+':00: '+dur(o?o.h[h]:0))}
+    if(off===0)nowIdx=now.getHours();
+  }else if(view==='tyden'){
+    const s=weekStart(now);s.setDate(s.getDate()+off*7);const e=new Date(s);e.setDate(e.getDate()+6);
+    title=fmtD(s)+' – '+fmtD(e,true);const n=['Po','Út','St','Čt','Pá','So','Ne'];
+    for(let i=0;i<7;i++){const d=new Date(s);d.setDate(s.getDate()+i);const k=dkey(d),v=S.days[k]?S.days[k].a:0;
+      keys.push(k);vals.push(v);labels.push(n[i]);tips.push(n[i]+' '+fmtD(d)+': '+dur(v));if(k===tk)nowIdx=i}
+  }else{
+    const s=new Date(now.getFullYear(),now.getMonth()+off,1);title=s.toLocaleDateString('cs-CZ',{month:'long',year:'numeric'});
+    const nd=new Date(s.getFullYear(),s.getMonth()+1,0).getDate();
+    for(let i=1;i<=nd;i++){const d=new Date(s.getFullYear(),s.getMonth(),i),k=dkey(d),v=S.days[k]?S.days[k].a:0;
+      keys.push(k);vals.push(v);labels.push(i===1||i%5===0?String(i):'');tips.push(fmtD(d)+': '+dur(v));if(k===tk)nowIdx=i-1}
+  }
+  let a=0,b=0,r=0,m=0,nd=0;
+  keys.forEach(k=>{const o=S.days[k];if(!o)return;a+=o.a;b+=o.b;r+=o.r;m=Math.max(m,o.m);if(o.a>=60)nd++});
+  $('stTitle').textContent=title;$('next').disabled=off>=0;
+  const tiles=[['Čas u'+NB+'PC',dur(a)]];
+  if(view!=='den')tiles.push(['Průměr na pracovní den',nd?dur(a/nd):'—']);
+  tiles.push(['Pauzy',b],['Upozornění',r],['Nejdelší úsek bez pauzy',m?dur(m):'—']);
+  $('tiles').innerHTML=tiles.map(t=>'<div class="tile"><b>'+t[1]+'</b><span>'+t[0]+'</span></div>').join('');
+  const mx=Math.max(...vals,view==='den'?600:3600);
+  $('chart').innerHTML=vals.map((v,i)=>'<div class="c'+(i===nowIdx?' now':'')+'" title="'+tips[i]+'"><div style="height:'+(v/mx*100).toFixed(1)+'%"></div></div>').join('');
+  $('lbl').innerHTML=labels.map(l=>'<span>'+l+'</span>').join('');
+  document.querySelectorAll('#views button').forEach(x=>x.className=x.dataset.v===view?'on':'');
+}
+function exportCSV(){
+  const rows=['datum;minuty_u_PC;pauzy;upozorneni;nejdelsi_usek_min'];
+  Object.keys(S.days).sort().forEach(k=>{const o=S.days[k];rows.push([k,Math.round(o.a/60),o.b,o.r,Math.round(o.m/60)].join(';'))});
+  const u=URL.createObjectURL(new Blob(['﻿'+rows.join('\r\n')],{type:'text/csv;charset=utf-8'}));
+  const l=document.createElement('a');l.href=u;l.download=dkey(new Date())+' Pauzy u PC.csv';document.body.appendChild(l);l.click();l.remove();
+  setTimeout(()=>URL.revokeObjectURL(u),1000);
+}
+
+/* ---------- události ---------- */
+$('breakBtn').onclick=startBreak;$('snoozeBtn').onclick=snooze;
+$('ovStart').onclick=startBreak;$('ovSnooze').onclick=snooze;$('ovEnd').onclick=endBreak;
+$('permIdle').onclick=()=>startIdle(true);
+$('permNotif').onclick=async()=>{try{await Notification.requestPermission()}catch(e){}renderPerm()};
+['work','brk','snooze','idleMin'].forEach(k=>$('i_'+k).addEventListener('change',e=>{
+  const el=e.target;let v=Math.round(+el.value);if(!v||v<+el.min)v=+el.min;if(v>+el.max)v=+el.max;set[k]=v;
+  if(k==='work'||k==='brk'){const p=PRESETS.find(p=>p[1]===set.work&&p[2]===set.brk);set.preset=p?p[0]:'vlastní'}
+  if(k==='idleMin'&&det)startIdle(false);
+  afterSet();
+}));
+['on','idle','notify','sound','eyes'].forEach(k=>$('s_'+k).addEventListener('change',e=>{
+  set[k]=e.target.checked;
+  if(k==='idle')set.idle?startIdle(false):(stopIdle(),R.idleState='vypnuto',renderPerm());
+  if(k==='on'){R.lastTick=Date.now();if(!set.on)$('ov').classList.remove('show')}
+  afterSet();
+}));
+document.querySelectorAll('#views button').forEach(b=>b.onclick=()=>{view=b.dataset.v;off=0;renderStats()});
+$('prev').onclick=()=>{off--;renderStats()};$('next').onclick=()=>{if(off<0){off++;renderStats()}};
+$('csv').onclick=exportCSV;
+$('wipe').onclick=()=>{if(confirm('Opravdu smazat všechny statistiky?')){S.days={};save();renderStats();render()}};
+document.addEventListener('visibilitychange',()=>{save();if(!document.hidden){document.title=BASE;renderStats()}});
+window.addEventListener('pagehide',save);
+
+/* ---------- start ---------- */
+renderSettings();startIdle(false);renderPerm();render();renderStats();
+setInterval(tick,1000);setInterval(save,15000);setInterval(renderStats,30000);
+</script>
+</body>
+</html>

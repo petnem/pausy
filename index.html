@@ -29,6 +29,7 @@ h2{font-size:16px;margin:0 0 12px}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .sp{justify-content:space-between}
 button{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--tx);border-radius:8px;padding:7px 14px;cursor:pointer}
+button.stop{background:var(--warn);border-color:var(--warn);color:var(--on)}
 button.pri{background:var(--acc);border-color:var(--acc);color:var(--on)}
 button:disabled{opacity:.45;cursor:default}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
@@ -84,7 +85,8 @@ input[type=number]{font:inherit;width:100%;padding:6px 8px;border:1px solid var(
     <span class="mut" id="nextTxt"></span>
     <div class="row">
       <button id="snoozeBtn" disabled>Odložit</button>
-      <button class="pri" id="breakBtn">Dávám si pauzu</button>
+      <button id="pipBtn" title="Malé okno, které zůstává nad všemi ostatními okny">Okno navrchu</button>
+      <button class="pri" id="breakBtn">Zahájit pauzu</button>
     </div>
   </div>
 </section>
@@ -168,7 +170,7 @@ const set=S.set;
   Object.keys(S.days).forEach(k=>{if(k<lk)delete S.days[k];});})();
 
 const R={mode:set.on?'active':'off',cont:0,nextAt:set.work*60,eye:0,awayStart:0,awayCounted:false,
-  breakEnd:0,breakStart:0,due:false,lastTick:Date.now(),present:true,idleState:'—',frozenAt:0,frozenPresent:false,lock:'—'};
+  breakEnd:0,breakStart:0,due:false,eyeUntil:0,lastTick:Date.now(),present:true,idleState:'—',frozenAt:0,frozenPresent:false,lock:'—'};
 const MAXGAP=4*3600; // delší mezeru po zmrazení už nepovažujeme za práci
 let pendingGap=null;
 if(S.rt.lastSeen){
@@ -212,15 +214,49 @@ function flash(t){clearInterval(flashT);let i=0;flashT=setInterval(()=>{if(!docu
 function alertUser(title,body,overlay,quiet){
   if(set.sound)beep(quiet?1:3);
   if(set.notify&&'Notification' in window&&Notification.permission==='granted'){
-    const opt={body,tag:quiet?'oci':'pauza',requireInteraction:!quiet,icon:'icons/icon-192.png'};
+    // renotify: bez něj prohlížeč další oznámení se stejným tagem jen tiše nahradí (vyskočí jen poprvé)
+    const tag='pauzy-'+title,opt={body,tag,renotify:true,requireInteraction:true,silent:false,icon:'icons/icon-192.png',badge:'icons/icon-192.png'};
+    const autoClose=quiet?60000:0; // krátká upozornění zmizí samy po minutě
     if(navigator.serviceWorker&&navigator.serviceWorker.controller){
-      navigator.serviceWorker.ready.then(r=>r.showNotification(title,opt)).catch(()=>{});
+      navigator.serviceWorker.ready.then(r=>{
+        r.getNotifications({tag}).then(l=>l.forEach(n=>n.close())).finally(()=>r.showNotification(title,opt));
+        if(autoClose)setTimeout(()=>r.getNotifications({tag}).then(l=>l.forEach(n=>n.close())),autoClose);
+      }).catch(()=>{});
     }else{
-      try{const n=new Notification(title,opt);n.onclick=()=>{window.focus();n.close()}}catch(e){}
+      try{const n=new Notification(title,opt);n.onclick=()=>{window.focus();n.close()};if(autoClose)setTimeout(()=>n.close(),autoClose)}catch(e){}
     }
   }
   if(overlay)$('ov').classList.add('show');
   if(document.hidden)flash(title);
+  if(quiet&&title.startsWith('Oči'))R.eyeUntil=Date.now()+30000;
+  renderPip();
+}
+
+/* ---------- okno navrchu (Document Picture-in-Picture, Chrome/Edge 116+) ---------- */
+let pip=null;
+const PIPCSS=`body{margin:0;font:14px/1.35 "Segoe UI",Roboto,Arial,sans-serif;background:#0f766e;color:#fff;height:100vh;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:6px;padding:8px;box-sizing:border-box;transition:background .3s}
+body.due{background:#d97706;animation:bl 1s infinite alternate}body.brk{background:#1d4ed8}body.eye{background:#7c3aed}body.off{background:#475467}
+@keyframes bl{to{background:#b45309}}#t{font-size:13px;opacity:.9}#c{font-size:34px;font-weight:600;font-variant-numeric:tabular-nums}
+.r{display:flex;gap:6px}button{font:inherit;font-size:13px;border:0;border-radius:6px;padding:5px 10px;cursor:pointer;background:#fff;color:#1d2330}`;
+async function openPip(){
+  if(!('documentPictureInPicture' in window)){alert('Okno navrchu tento prohlížeč nepodporuje (potřeba Chrome nebo Edge 116+).');return}
+  try{pip=await documentPictureInPicture.requestWindow({width:260,height:160})}catch(e){alert('Okno navrchu se nepodařilo otevřít: '+e.message);return}
+  const d=pip.document;d.title='Pauzy';
+  const st=d.createElement('style');st.textContent=PIPCSS;d.head.appendChild(st);
+  d.body.innerHTML='<div id="t"></div><div id="c"></div><div class="r"><button id="b"></button><button id="s">Odložit</button></div>';
+  d.getElementById('b').onclick=()=>{unlockAudio();R.mode==='break'?endBreak():startBreak()};
+  d.getElementById('s').onclick=snooze;
+  pip.addEventListener('pagehide',()=>{pip=null;render()});
+  render();
+}
+function renderPip(){
+  if(!pip)return;const d=pip.document,b=d.body;if(!b||!d.getElementById('c'))return;
+  const br=R.mode==='break',eye=!br&&!R.due&&R.eyeUntil>Date.now();
+  b.className=R.mode==='off'?'off':br?'brk':R.due?'due':eye?'eye':'';
+  d.getElementById('t').textContent=R.mode==='off'?'Sledování vypnuto':br?'Pauza – zbývá':R.due?'Čas na pauzu!':eye?'Oči: podívej se do dálky':R.mode==='away'?'Pryč':'Bez přestávky';
+  d.getElementById('c').textContent=br?clock((R.breakEnd-Date.now())/1000):clock(R.cont);
+  const bb=d.getElementById('b');bb.textContent=br?'Ukončit pauzu':'Zahájit pauzu';bb.disabled=!set.on;
+  d.getElementById('s').style.display=R.due&&!br?'':'none';
 }
 
 /* ---------- detekce nečinnosti (Idle Detection API) ---------- */
@@ -319,7 +355,9 @@ function render(){
   else nt='Pauza za '+clock(R.nextAt-R.cont)+'.';
   $('nextTxt').textContent=nt;
   $('snoozeBtn').disabled=!R.due;$('snoozeBtn').textContent='Odložit o '+set.snooze+NB+'min';
-  $('breakBtn').disabled=!set.on||R.mode==='break';
+  $('breakBtn').disabled=!set.on;$('breakBtn').textContent=R.mode==='break'?'Ukončit pauzu':'Zahájit pauzu';$('breakBtn').classList.toggle('stop',R.mode==='break');
+  $('pipBtn').textContent=pip?'Zavřít okno navrchu':'Okno navrchu';
+  renderPip();
   // overlay
   const br=R.mode==='break';
   $('ovT').textContent=br?'Pauza':'Čas na pauzu';
@@ -389,7 +427,8 @@ function exportCSV(){
 }
 
 /* ---------- události ---------- */
-$('breakBtn').onclick=startBreak;$('snoozeBtn').onclick=snooze;
+$('breakBtn').onclick=()=>R.mode==='break'?endBreak():startBreak();
+$('pipBtn').onclick=()=>pip?pip.close():openPip();$('snoozeBtn').onclick=snooze;
 $('ovStart').onclick=startBreak;$('ovSnooze').onclick=snooze;$('ovEnd').onclick=endBreak;
 $('permIdle').onclick=()=>startIdle(true);
 $('permNotif').onclick=async()=>{try{await Notification.requestPermission()}catch(e){}renderPerm()};

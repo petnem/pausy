@@ -1,6 +1,6 @@
 // Service worker pro Pauzy u PC – offline cache aplikace.
 // Při změně souborů zvyš verzi, aby se stará cache smazala.
-const CACHE = 'pauzy-v2';
+const CACHE = 'pauzy-v3';
 const FILES = ['./', './index.html', './manifest.json', './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png'];
 
 self.addEventListener('install', e => {

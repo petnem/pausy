@@ -170,7 +170,7 @@ const set=S.set;
   Object.keys(S.days).forEach(k=>{if(k<lk)delete S.days[k];});})();
 
 const R={mode:set.on?'active':'off',cont:0,nextAt:set.work*60,eye:0,awayStart:0,awayCounted:false,
-  breakEnd:0,breakStart:0,due:false,eyeUntil:0,lastTick:Date.now(),present:true,idleState:'—',frozenAt:0,frozenPresent:false,lock:'—'};
+  breakStart:0,due:false,eyeUntil:0,lastTick:Date.now(),present:true,idleState:'—',frozenAt:0,frozenPresent:false,lock:'—'};
 const MAXGAP=4*3600; // delší mezeru po zmrazení už nepovažujeme za práci
 let pendingGap=null;
 if(S.rt.lastSeen){
@@ -183,12 +183,14 @@ if(S.rt.lastSeen){
   }
 }
 
+if(S.rt.brk&&Date.now()-S.rt.brk<MAXGAP*1000&&set.on){R.mode='break';R.breakStart=S.rt.brk}
+
 /* ---------- pomocné ---------- */
 function pad(n){return String(n).padStart(2,'0')}
 function dkey(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
 function day(k){const o=S.days[k]||(S.days[k]={a:0,h:Array(24).fill(0),b:0,r:0,m:0});if(!o.h)o.h=Array(24).fill(0);return o}
 function today(){return day(dkey(new Date()))}
-function save(frozen){S.rt={cont:R.cont,nextAt:R.nextAt,lastSeen:Date.now(),frozenAt:frozen?Date.now():0,frozenPresent:frozen?(R.present&&R.mode!=='break'):false,present:R.present&&R.mode!=='break'&&set.on};try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function save(frozen){S.rt={cont:R.cont,nextAt:R.nextAt,lastSeen:Date.now(),frozenAt:frozen?Date.now():0,frozenPresent:frozen?(R.present&&R.mode!=='break'):false,present:R.present&&R.mode!=='break'&&set.on,brk:R.mode==='break'?R.breakStart:0};try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 function addActiveRange(from,to){ // rozdělí čas po hodinách (i přes půlnoc)
   let t=from;
   while(t<to){const d=new Date(t),nx=new Date(d.getFullYear(),d.getMonth(),d.getDate(),d.getHours()+1).getTime(),end=Math.min(nx,to),o=day(dkey(d)),sec=(end-t)/1000;
@@ -253,8 +255,8 @@ function renderPip(){
   if(!pip)return;const d=pip.document,b=d.body;if(!b||!d.getElementById('c'))return;
   const br=R.mode==='break',eye=!br&&!R.due&&R.eyeUntil>Date.now();
   b.className=R.mode==='off'?'off':br?'brk':R.due?'due':eye?'eye':'';
-  d.getElementById('t').textContent=R.mode==='off'?'Sledování vypnuto':br?'Pauza – zbývá':R.due?'Čas na pauzu!':eye?'Oči: podívej se do dálky':R.mode==='away'?'Pryč':'Bez přestávky';
-  d.getElementById('c').textContent=br?clock((R.breakEnd-Date.now())/1000):clock(R.cont);
+  d.getElementById('t').textContent=R.mode==='off'?'Sledování vypnuto':br?'Pauza trvá':R.due?'Čas na pauzu!':eye?'Oči: podívej se do dálky':R.mode==='away'?'Pryč':'Bez přestávky';
+  d.getElementById('c').textContent=br?clock((Date.now()-R.breakStart)/1000):clock(R.cont);
   const bb=d.getElementById('b');bb.textContent=br?'Ukončit pauzu':'Zahájit pauzu';bb.disabled=!set.on;
   d.getElementById('s').style.display=R.due&&!br?'':'none';
 }
@@ -309,12 +311,6 @@ function tick(){
   const o=today();
   if(R.mode==='break'){
     if(R.present)addActive(dt);
-    if(now>=R.breakEnd){
-      recordBreak();resetStretch();
-      if(R.present){R.mode='active';R.awayStart=0}else{R.mode='away';R.awayStart=now;R.awayCounted=true}
-      $('ov').classList.remove('show');
-      alertUser('Pauza skončila','Můžeš pokračovat v'+NB+'práci.',false,true);
-    }
   }else if(R.present){
     if(R.mode==='away'){R.mode='active';R.awayStart=0}
     addActive(dt);R.cont+=dt;if(R.cont>o.m)o.m=R.cont;
@@ -331,7 +327,7 @@ function tick(){
 }
 
 /* ---------- akce ---------- */
-function startBreak(){if(!set.on)return;R.mode='break';R.breakStart=Date.now();R.breakEnd=R.breakStart+set.brk*60000;R.due=false;$('ov').classList.add('show');render()}
+function startBreak(){if(!set.on)return;R.mode='break';R.breakStart=Date.now();R.due=false;$('ov').classList.add('show');render()}
 function endBreak(){
   if(R.mode!=='break')return;
   if(Date.now()-R.breakStart>=set.brk*30000){recordBreak();resetStretch()} // aspoň polovina pauzy se počítá
@@ -349,7 +345,7 @@ function render(){
   const o=today();$('todayA').textContent=dur(o.a);$('todayB').textContent='pauzy: '+o.b;
   let nt;
   if(R.mode==='off')nt='Sledování je vypnuté.';
-  else if(R.mode==='break')nt='Pauza běží, zbývá '+clock((R.breakEnd-Date.now())/1000)+'.';
+  else if(R.mode==='break')nt='Pauza trvá '+clock((Date.now()-R.breakStart)/1000)+'. Ukonči ji tlačítkem.';
   else if(R.mode==='away')nt='Jsi pryč '+dur((Date.now()-R.awayStart)/1000)+(R.awayCounted?' – pauza započtena.':' (pauza se započte po '+set.brk+NB+'min).');
   else if(R.due)nt='Limit '+set.work+NB+'min překročen.';
   else nt='Pauza za '+clock(R.nextAt-R.cont)+'.';
@@ -360,11 +356,11 @@ function render(){
   renderPip();
   // overlay
   const br=R.mode==='break';
-  $('ovT').textContent=br?'Pauza':'Čas na pauzu';
+  $('ovT').textContent=br?'Pauza trvá':'Čas na pauzu';
   $('ovB').textContent=br?'Vstaň, protáhni se, podívej se do dálky.':'Pracuješ '+dur(R.cont)+' bez přestávky.';
-  $('ovC').textContent=br?clock((R.breakEnd-Date.now())/1000):'';
+  $('ovC').textContent=br?clock((Date.now()-R.breakStart)/1000):'';
   $('ovC').style.display=br?'':'none';
-  $('ovStart').style.display=br?'none':'';$('ovStart').textContent='Začít pauzu ('+set.brk+NB+'min)';
+  $('ovStart').style.display=br?'none':'';$('ovStart').textContent='Zahájit pauzu';
   $('ovSnooze').style.display=br?'none':'';$('ovSnooze').textContent='Odložit o '+set.snooze+NB+'min';
   $('ovEnd').style.display=br?'':'none';
 }
